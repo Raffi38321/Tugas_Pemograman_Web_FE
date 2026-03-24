@@ -1,4 +1,4 @@
-import { NavLink } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
 import {
   Coffee,
   Package,
@@ -7,7 +7,9 @@ import {
   LayoutDashboard,
   ShoppingCart,
   X,
+  LogOut,
 } from "lucide-react";
+import { useAuth } from "../context/AuthContext";
 
 interface SidebarProps {
   isOpen: boolean;
@@ -15,13 +17,36 @@ interface SidebarProps {
 }
 
 const Sidebar = ({ isOpen, setIsOpen }: SidebarProps) => {
+  const { employee, logout } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLogout = () => {
+    logout();
+    navigate("/login");
+  };
+
+  const role = employee?.role ?? "";
+  const isAdminOrOwner = ["Admin", "Owner"].includes(role);
+
   const menuItems = [
     { title: "Dashboard", path: "/", icon: <LayoutDashboard size={20} /> },
     { title: "Kasir", path: "/kasir", icon: <ShoppingCart size={20} /> },
     { title: "Data Produk", path: "/produk", icon: <Coffee size={20} /> },
     { title: "Bahan Baku", path: "/bahan-baku", icon: <Package size={20} /> },
-    { title: "Data Pegawai", path: "/pegawai", icon: <Users size={20} /> },
-    { title: "Hak Akses", path: "/hak-akses", icon: <ShieldAlert size={20} /> },
+    ...(isAdminOrOwner
+      ? [
+          {
+            title: "Data Pegawai",
+            path: "/pegawai",
+            icon: <Users size={20} />,
+          },
+          {
+            title: "Hak Akses",
+            path: "/hak-akses",
+            icon: <ShieldAlert size={20} />,
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -65,16 +90,25 @@ const Sidebar = ({ isOpen, setIsOpen }: SidebarProps) => {
         </ul>
       </nav>
       <div className="p-4 border-t border-stone-800">
-        <div className="flex items-center gap-3 p-3 rounded-lg bg-stone-800/50 hover:bg-stone-800 transition-colors cursor-pointer">
-          <div className="w-8 h-8 rounded-full bg-amber-600 text-white flex items-center justify-center font-bold">
-            A
+        <div className="flex items-center gap-3 p-3 rounded-lg bg-stone-800/50 transition-colors">
+          <div className="w-8 h-8 rounded-full bg-amber-600 text-white flex items-center justify-center font-bold flex-shrink-0">
+            {employee?.name?.charAt(0).toUpperCase() ?? "?"}
           </div>
-          <div className="flex flex-col">
-            <span className="text-sm font-semibold text-stone-100">
-              Admin Utama
+          <div className="flex flex-col flex-1 min-w-0">
+            <span className="text-sm font-semibold text-stone-100 truncate">
+              {employee?.name ?? "..."}
             </span>
-            <span className="text-xs text-stone-500">Administrator</span>
+            <span className="text-xs text-stone-500">
+              {employee?.role ?? ""}
+            </span>
           </div>
+          <button
+            onClick={handleLogout}
+            title="Logout"
+            className="text-stone-500 hover:text-red-400 transition-colors"
+          >
+            <LogOut size={16} />
+          </button>
         </div>
       </div>
     </aside>
