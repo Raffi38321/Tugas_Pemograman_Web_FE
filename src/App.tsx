@@ -31,8 +31,22 @@ function App() {
             <Route path="kasir" element={<Kasir />} />
             <Route path="produk" element={<DataProduk />} />
             <Route path="bahan-baku" element={<DataBahanBaku />} />
-            <Route path="pegawai" element={<DataPegawai />} />
-            <Route path="hak-akses" element={<HakAkses />} />
+            <Route
+              path="pegawai"
+              element={
+                <RoleRoute allowedRoles={["Admin", "Owner"]}>
+                  <DataPegawai />
+                </RoleRoute>
+              }
+            />
+            <Route
+              path="hak-akses"
+              element={
+                <RoleRoute allowedRoles={["Admin", "Owner"]}>
+                  <HakAkses />
+                </RoleRoute>
+              }
+            />
           </Route>
         </Routes>
       </BrowserRouter>
