@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Plus, Search, Edit2, Trash2, X } from "lucide-react";
 import { useApi } from "../hooks/useApi";
+import ConfirmDialog from "../components/ConfirmDialog";
+import { useToast } from "../components/Toast";
 
 type RawMaterial = {
   _id: string;
@@ -23,6 +25,9 @@ const DataBahanBaku = () => {
   const [form, setForm] = useState<FormState>(emptyForm);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const { showToast, ToastComponent } = useToast();
 
   const fetchMaterials = async () => {
     try {
@@ -70,6 +75,11 @@ const DataBahanBaku = () => {
       }
       setModalOpen(false);
       fetchMaterials();
+      showToast(
+        editTarget
+          ? "Bahan baku berhasil diperbarui"
+          : "Bahan baku berhasil ditambahkan",
+      );
     } catch (e: any) {
       setError(e.message);
     } finally {
@@ -77,13 +87,18 @@ const DataBahanBaku = () => {
     }
   };
 
-  const handleDelete = async (id: string) => {
-    if (!confirm("Yakin hapus bahan baku ini?")) return;
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
     try {
-      await api.del(`/raw-materials/${id}`);
-      setMaterials((prev) => prev.filter((m) => m._id !== id));
+      await api.del(`/raw-materials/${deleteTarget}`);
+      setMaterials((prev) => prev.filter((m) => m._id !== deleteTarget));
+      showToast("Bahan baku berhasil dihapus");
     } catch (e: any) {
-      alert(e.message);
+      showToast(e.message || "Gagal menghapus bahan baku", "error");
+    } finally {
+      setDeleting(false);
+      setDeleteTarget(null);
     }
   };
 
@@ -172,7 +187,7 @@ const DataBahanBaku = () => {
                           <Edit2 size={16} />
                         </button>
                         <button
-                          onClick={() => handleDelete(m._id)}
+                          onClick={() => setDeleteTarget(m._id)}
                           className="p-1.5 text-stone-400 hover:text-red-600 hover:bg-red-50 rounded-md transition-colors"
                           title="Hapus"
                         >
@@ -199,6 +214,15 @@ const DataBahanBaku = () => {
           Menampilkan {filtered.length} dari {materials.length} bahan baku
         </div>
       </div>
+
+      <ConfirmDialog
+        open={!!deleteTarget}
+        message="Data bahan baku ini akan dihapus permanen dan tidak bisa dikembalikan."
+        onConfirm={handleDelete}
+        onCancel={() => setDeleteTarget(null)}
+        loading={deleting}
+      />
+      {ToastComponent}
 
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">

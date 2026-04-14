@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Plus, Search, X } from "lucide-react";
 import { useApi } from "../hooks/useApi";
+import { useToast } from "../components/Toast";
 
 type Employee = {
   _id: string;
@@ -44,6 +45,7 @@ const DataPegawai = () => {
   const [form, setForm] = useState<FormState>(emptyForm);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const { showToast, ToastComponent } = useToast();
 
   const fetchEmployees = async () => {
     try {
@@ -80,6 +82,7 @@ const DataPegawai = () => {
       await api.post("/employees", fd);
       setModalOpen(false);
       fetchEmployees();
+      showToast("Pegawai berhasil ditambahkan");
     } catch (e: any) {
       setError(e.message);
     } finally {
@@ -95,6 +98,7 @@ const DataPegawai = () => {
 
   return (
     <div className="space-y-6">
+      {ToastComponent}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4">
         <div>
           <h1 className="text-2xl font-bold text-stone-800">Data Pegawai</h1>

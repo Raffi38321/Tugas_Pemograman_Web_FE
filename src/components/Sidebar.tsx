@@ -8,6 +8,7 @@ import {
   ShoppingCart,
   X,
   LogOut,
+  ClipboardList,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 
@@ -36,14 +37,14 @@ const Sidebar = ({ isOpen, setIsOpen }: SidebarProps) => {
     ...(isAdminOrOwner
       ? [
           {
+            title: "Data Order",
+            path: "/orders",
+            icon: <ClipboardList size={20} />,
+          },
+          {
             title: "Data Pegawai",
             path: "/pegawai",
             icon: <Users size={20} />,
-          },
-          {
-            title: "Hak Akses",
-            path: "/hak-akses",
-            icon: <ShieldAlert size={20} />,
           },
         ]
       : []),

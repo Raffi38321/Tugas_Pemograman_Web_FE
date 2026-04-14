@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Coffee,
   Search,
@@ -7,289 +7,259 @@ import {
   Trash2,
   ShoppingCart,
 } from "lucide-react";
+import { useApi } from "../hooks/useApi";
 
-// Mock Data
-const categories = ["Semua", "Coffee", "Non-Coffee", "Pastry", "Snack"];
-const products = [
-  {
-    id: 1,
-    name: "Caffe Latte",
-    price: 28000,
-    category: "Coffee",
-    image:
-      "https://images.unsplash.com/photo-1541167760496-1628856ab772?q=80&w=200&auto=format&fit=crop",
-  },
-  {
-    id: 2,
-    name: "Cappuccino",
-    price: 30000,
-    category: "Coffee",
-    image:
-      "https://images.unsplash.com/photo-1572442388796-11668a67e53d?q=80&w=200&auto=format&fit=crop",
-  },
-  {
-    id: 3,
-    name: "Americano",
-    price: 22000,
-    category: "Coffee",
-    image:
-      "https://images.unsplash.com/photo-1551030173-122aabc4489c?q=80&w=200&auto=format&fit=crop",
-  },
-  {
-    id: 4,
-    name: "Caramel Macchiato",
-    price: 35000,
-    category: "Coffee",
-    image:
-      "https://images.unsplash.com/photo-1485808191679-5f86510681a2?q=80&w=200&auto=format&fit=crop",
-  },
-  {
-    id: 5,
-    name: "Matcha Latte",
-    price: 32000,
-    category: "Non-Coffee",
-    image:
-      "https://images.unsplash.com/photo-1536401045231-69331e24740e?q=80&w=200&auto=format&fit=crop",
-  },
-  {
-    id: 6,
-    name: "Chocolate Hazelnut",
-    price: 30000,
-    category: "Non-Coffee",
-    image:
-      "https://images.unsplash.com/photo-1542990253-0d0f5be5f0ed?q=80&w=200&auto=format&fit=crop",
-  },
-  {
-    id: 7,
-    name: "Butter Croissant",
-    price: 20000,
-    category: "Pastry",
-    image:
-      "https://images.unsplash.com/photo-1549903072-7e6e0d2dc1fa?q=80&w=200&auto=format&fit=crop",
-  },
-  {
-    id: 8,
-    name: "Almond Brownie",
-    price: 25000,
-    category: "Pastry",
-    image:
-      "https://images.unsplash.com/photo-1505253758473-96b7015fcd40?q=80&w=200&auto=format&fit=crop",
-  },
-  {
-    id: 9,
-    name: "French Fries",
-    price: 18000,
-    category: "Snack",
-    image:
-      "https://images.unsplash.com/photo-1576107246590-549bde97a922?q=80&w=200&auto=format&fit=crop",
-  },
-];
+type Product = {
+  _id: string;
+  name: string;
+  price: number;
+  stock: number;
+  isAvailable: boolean;
+  photo?: string | null;
+};
 
-interface CartItem {
-  id: number;
+type CartItem = {
+  productId: string;
   name: string;
   price: number;
   quantity: number;
-  image: string;
-}
+  photo?: string | null;
+  stock: number;
+};
 
 const Kasir = () => {
-  const [activeCategory, setActiveCategory] = useState("Semua");
-  const [searchQuery, setSearchQuery] = useState("");
+  const api = useApi();
+  const [products, setProducts] = useState<Product[]>([]);
+  const [loadingProducts, setLoadingProducts] = useState(true);
+  const [search, setSearch] = useState("");
   const [cart, setCart] = useState<CartItem[]>([]);
+  const [checkingOut, setCheckingOut] = useState(false);
 
-  const filteredProducts = products.filter(
-    (product) =>
-      (activeCategory === "Semua" || product.category === activeCategory) &&
-      product.name.toLowerCase().includes(searchQuery.toLowerCase()),
+  useEffect(() => {
+    api
+      .get("/products")
+      .then((json) => setProducts(json.data.products))
+      .finally(() => setLoadingProducts(false));
+  }, []);
+
+  const available = products.filter(
+    (p) => p.isAvailable && p.name.toLowerCase().includes(search.toLowerCase()),
   );
 
-  const addToCart = (product: any) => {
-    setCart((prevCart) => {
-      const existingItem = prevCart.find((item) => item.id === product.id);
-      if (existingItem) {
-        return prevCart.map((item) =>
-          item.id === product.id
-            ? { ...item, quantity: item.quantity + 1 }
-            : item,
+  const addToCart = (p: Product) => {
+    setCart((prev) => {
+      const existing = prev.find((c) => c.productId === p._id);
+      if (existing) {
+        if (existing.quantity >= p.stock) return prev;
+        return prev.map((c) =>
+          c.productId === p._id ? { ...c, quantity: c.quantity + 1 } : c,
         );
       }
-      return [...prevCart, { ...product, quantity: 1 }];
+      return [
+        ...prev,
+        {
+          productId: p._id,
+          name: p.name,
+          price: p.price,
+          quantity: 1,
+          photo: p.photo,
+          stock: p.stock,
+        },
+      ];
     });
   };
 
-  const updateQuantity = (id: number, increment: number) => {
-    setCart((prevCart) =>
-      prevCart.map((item) => {
-        if (item.id === id) {
-          const newQuantity = item.quantity + increment;
-          return newQuantity > 0 ? { ...item, quantity: newQuantity } : item;
-        }
-        return item;
-      }),
+  const updateQty = (productId: string, delta: number) => {
+    setCart((prev) =>
+      prev
+        .map((c) =>
+          c.productId === productId
+            ? { ...c, quantity: c.quantity + delta }
+            : c,
+        )
+        .filter((c) => c.quantity > 0),
     );
   };
 
-  const removeFromCart = (id: number) => {
-    setCart((prevCart) => prevCart.filter((item) => item.id !== id));
+  const removeFromCart = (productId: string) => {
+    setCart((prev) => prev.filter((c) => c.productId !== productId));
   };
 
-  const calculateSubtotal = () => {
-    return cart.reduce((total, item) => total + item.price * item.quantity, 0);
-  };
+  const subtotal = cart.reduce((s, c) => s + c.price * c.quantity, 0);
+  const tax = Math.round(subtotal * 0.11);
+  const total = subtotal + tax;
 
-  const tax = calculateSubtotal() * 0.11; // 11% tax
-  const total = calculateSubtotal() + tax;
-
-  const handleCheckout = () => {
+  const handleCheckout = async () => {
     if (cart.length === 0) return;
-    alert("Pesanan berhasil diproses!");
-    setCart([]);
+    setCheckingOut(true);
+    try {
+      await api.post("/orders", {
+        items: cart.map((c) => ({
+          productId: c.productId,
+          quantity: c.quantity,
+        })),
+        status: "Done",
+      });
+      setCart([]);
+      // refresh stok produk
+      const json = await api.get("/products");
+      setProducts(json.data.products);
+      alert("Pembayaran berhasil diproses!");
+    } catch (e: any) {
+      alert(e.message || "Gagal memproses pembayaran");
+    } finally {
+      setCheckingOut(false);
+    }
   };
 
   return (
     <div className="flex flex-col lg:flex-row gap-6 h-[calc(100vh-8rem)]">
-      {/* Product List Section */}
+      {/* Produk */}
       <div className="flex-1 flex flex-col bg-white rounded-xl shadow-sm border border-stone-200 overflow-hidden">
-        {/* Header & Controls */}
-        <div className="p-4 border-b border-stone-200 space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xl font-bold text-stone-800">Menu Kasir</h2>
-            <div className="relative w-full max-w-xs hidden sm:block">
-              <input
-                type="text"
-                placeholder="Cari menu..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 border border-stone-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 transition-shadow"
-              />
+        <div className="p-4 border-b border-stone-200 space-y-3">
+          <div className="flex items-center justify-between gap-4">
+            <h2 className="text-xl font-bold text-stone-800 shrink-0">
+              Menu Kasir
+            </h2>
+            <div className="relative w-full max-w-xs">
               <Search
                 className="absolute left-3 top-2.5 text-stone-400"
                 size={18}
               />
+              <input
+                type="text"
+                placeholder="Cari menu..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="w-full pl-10 pr-4 py-2 border border-stone-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
+              />
             </div>
-          </div>
-
-          {/* Mobile Search */}
-          <div className="relative w-full sm:hidden">
-            <input
-              type="text"
-              placeholder="Cari menu..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 border border-stone-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500"
-            />
-            <Search
-              className="absolute left-3 top-2.5 text-stone-400"
-              size={18}
-            />
-          </div>
-
-          <div className="flex gap-2 overflow-x-auto pb-2 custom-scrollbar">
-            {categories.map((category) => (
-              <button
-                key={category}
-                onClick={() => setActiveCategory(category)}
-                className={`px-4 py-2 rounded-full whitespace-nowrap text-sm font-medium transition-colors ${
-                  activeCategory === category
-                    ? "bg-amber-600 text-white"
-                    : "bg-stone-100 text-stone-600 hover:bg-stone-200"
-                }`}
-              >
-                {category}
-              </button>
-            ))}
           </div>
         </div>
 
-        {/* Product Grid */}
         <div className="flex-1 overflow-y-auto p-4 custom-scrollbar">
-          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4">
-            {filteredProducts.map((product) => (
-              <div
-                key={product.id}
-                onClick={() => addToCart(product)}
-                className="bg-white border text-center border-stone-200 rounded-xl overflow-hidden cursor-pointer hover:shadow-md hover:border-amber-500 transition-all group"
-              >
-                <div className="h-32 w-full overflow-hidden bg-stone-100 relative">
-                  <img
-                    src={product.image}
-                    alt={product.name}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                  />
-                  <div className="absolute inset-0 bg-black/10 group-hover:bg-transparent transition-colors"></div>
-                </div>
-                <div className="p-3">
-                  <h3 className="font-semibold text-stone-800 text-sm mb-1 truncate">
-                    {product.name}
-                  </h3>
-                  <p className="text-amber-600 font-bold text-sm">
-                    Rp {product.price.toLocaleString("id-ID")}
-                  </p>
-                </div>
-              </div>
-            ))}
-          </div>
+          {loadingProducts ? (
+            <div className="flex items-center justify-center h-full text-stone-400 text-sm">
+              Memuat produk...
+            </div>
+          ) : available.length === 0 ? (
+            <div className="flex items-center justify-center h-full text-stone-400 text-sm">
+              Tidak ada produk tersedia
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4">
+              {available.map((p) => {
+                const inCart = cart.find((c) => c.productId === p._id);
+                const maxReached = inCart ? inCart.quantity >= p.stock : false;
+                return (
+                  <div
+                    key={p._id}
+                    onClick={() => !maxReached && addToCart(p)}
+                    className={`bg-white border text-center border-stone-200 rounded-xl overflow-hidden transition-all group ${maxReached ? "opacity-50 cursor-not-allowed" : "cursor-pointer hover:shadow-md hover:border-amber-500"}`}
+                  >
+                    <div className="h-32 w-full overflow-hidden bg-stone-100 relative">
+                      {p.photo ? (
+                        <img
+                          src={p.photo}
+                          alt={p.name}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-stone-300">
+                          <Coffee size={32} />
+                        </div>
+                      )}
+                      {inCart && (
+                        <div className="absolute top-2 right-2 bg-amber-600 text-white text-xs font-bold w-6 h-6 rounded-full flex items-center justify-center">
+                          {inCart.quantity}
+                        </div>
+                      )}
+                    </div>
+                    <div className="p-3">
+                      <h3 className="font-semibold text-stone-800 text-sm mb-1 truncate">
+                        {p.name}
+                      </h3>
+                      <p className="text-amber-600 font-bold text-sm">
+                        Rp {p.price.toLocaleString("id-ID")}
+                      </p>
+                      <p className="text-xs text-stone-400 mt-0.5">
+                        Stok: {p.stock}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Cart/Order Section */}
+      {/* Keranjang */}
       <div className="w-full lg:w-96 bg-white rounded-xl shadow-sm border border-stone-200 flex flex-col h-[50vh] lg:h-auto">
         <div className="p-4 border-b border-stone-200 flex items-center gap-3">
-          <ShoppingCart className="text-amber-600" />
-          <h2 className="text-xl font-bold text-stone-800">Pesanan Saat Ini</h2>
+          <ShoppingCart className="text-amber-600" size={20} />
+          <h2 className="text-xl font-bold text-stone-800">Pesanan</h2>
           <div className="ml-auto bg-amber-100 text-amber-800 px-2 py-1 rounded-md text-sm font-semibold">
-            {cart.reduce((sum, item) => sum + item.quantity, 0)} Item
+            {cart.reduce((s, c) => s + c.quantity, 0)} Item
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4 space-y-4 custom-scrollbar">
+        <div className="flex-1 overflow-y-auto p-4 space-y-3 custom-scrollbar">
           {cart.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-full text-stone-400 space-y-4">
-              <Coffee size={48} className="opacity-50" />
-              <p>Belum ada pesanan</p>
+            <div className="flex flex-col items-center justify-center h-full text-stone-400 space-y-3">
+              <Coffee size={40} className="opacity-40" />
+              <p className="text-sm">Belum ada pesanan</p>
             </div>
           ) : (
             cart.map((item) => (
               <div
-                key={item.id}
+                key={item.productId}
                 className="flex gap-3 bg-stone-50 p-3 rounded-lg border border-stone-100"
               >
-                <img
-                  src={item.image}
-                  alt={item.name}
-                  className="w-16 h-16 rounded-md object-cover border border-stone-200"
-                />
-                <div className="flex-1">
-                  <h4 className="font-semibold text-stone-800 text-sm">
+                <div className="w-14 h-14 rounded-md overflow-hidden bg-stone-200 shrink-0">
+                  {item.photo ? (
+                    <img
+                      src={item.photo}
+                      alt={item.name}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-stone-400">
+                      <Coffee size={18} />
+                    </div>
+                  )}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <h4 className="font-semibold text-stone-800 text-sm truncate">
                     {item.name}
                   </h4>
-                  <p className="text-stone-500 text-xs mt-1">
+                  <p className="text-stone-500 text-xs mt-0.5">
                     Rp {item.price.toLocaleString("id-ID")}
                   </p>
                   <div className="flex items-center justify-between mt-2">
                     <div className="flex items-center gap-2 bg-white rounded-lg border border-stone-200 px-2 py-1">
                       <button
-                        onClick={() => updateQuantity(item.id, -1)}
+                        onClick={() => updateQty(item.productId, -1)}
                         className="text-stone-400 hover:text-amber-600 transition-colors"
                       >
                         <Minus size={14} />
                       </button>
-                      <span className="text-sm font-medium w-6 text-center">
+                      <span className="text-sm font-medium w-5 text-center">
                         {item.quantity}
                       </span>
                       <button
-                        onClick={() => updateQuantity(item.id, 1)}
-                        className="text-stone-400 hover:text-amber-600 transition-colors"
+                        onClick={() => updateQty(item.productId, 1)}
+                        disabled={item.quantity >= item.stock}
+                        className="text-stone-400 hover:text-amber-600 transition-colors disabled:opacity-30"
                       >
                         <Plus size={14} />
                       </button>
                     </div>
                     <button
-                      onClick={() => removeFromCart(item.id)}
+                      onClick={() => removeFromCart(item.productId)}
                       className="text-red-400 hover:text-red-600 p-1.5 bg-white rounded-lg border border-red-100 hover:bg-red-50 transition-colors"
                     >
-                      <Trash2 size={16} />
+                      <Trash2 size={15} />
                     </button>
                   </div>
                 </div>
@@ -302,7 +272,7 @@ const Kasir = () => {
           <div className="space-y-2 mb-4">
             <div className="flex justify-between text-stone-500 text-sm">
               <span>Subtotal</span>
-              <span>Rp {calculateSubtotal().toLocaleString("id-ID")}</span>
+              <span>Rp {subtotal.toLocaleString("id-ID")}</span>
             </div>
             <div className="flex justify-between text-stone-500 text-sm">
               <span>Pajak (11%)</span>
@@ -317,14 +287,10 @@ const Kasir = () => {
           </div>
           <button
             onClick={handleCheckout}
-            disabled={cart.length === 0}
-            className={`w-full py-3 rounded-lg font-bold text-white transition-all transform active:scale-[0.98] ${
-              cart.length === 0
-                ? "bg-stone-300 cursor-not-allowed"
-                : "bg-amber-600 hover:bg-amber-700 hover:shadow-lg shadow-amber-600/30"
-            }`}
+            disabled={cart.length === 0 || checkingOut}
+            className="w-full py-3 rounded-lg font-bold text-white transition-all active:scale-[0.98] bg-amber-600 hover:bg-amber-700 disabled:bg-stone-300 disabled:cursor-not-allowed shadow-amber-600/30 hover:shadow-lg"
           >
-            Proses Pembayaran
+            {checkingOut ? "Memproses..." : "Proses Pembayaran"}
           </button>
         </div>
       </div>

@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Plus, Search, Edit2, Trash2, X } from "lucide-react";
 import { useApi } from "../hooks/useApi";
+import ConfirmDialog from "../components/ConfirmDialog";
+import { useToast } from "../components/Toast";
 
 type Product = {
   _id: string;
@@ -37,6 +39,9 @@ const DataProduk = () => {
   const [form, setForm] = useState<FormState>(emptyForm);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const { showToast, ToastComponent } = useToast();
 
   const fetchProducts = async () => {
     try {
@@ -96,6 +101,11 @@ const DataProduk = () => {
       }
       setModalOpen(false);
       fetchProducts();
+      showToast(
+        editTarget
+          ? "Produk berhasil diperbarui"
+          : "Produk berhasil ditambahkan",
+      );
     } catch (e: any) {
       setError(e.message);
     } finally {
@@ -103,13 +113,18 @@ const DataProduk = () => {
     }
   };
 
-  const handleDelete = async (id: string) => {
-    if (!confirm("Yakin hapus produk ini?")) return;
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
     try {
-      await api.del(`/products/${id}`);
-      setProducts((prev) => prev.filter((p) => p._id !== id));
+      await api.del(`/products/${deleteTarget}`);
+      setProducts((prev) => prev.filter((p) => p._id !== deleteTarget));
+      showToast("Produk berhasil dihapus");
     } catch (e: any) {
-      alert(e.message);
+      showToast(e.message || "Gagal menghapus produk", "error");
+    } finally {
+      setDeleting(false);
+      setDeleteTarget(null);
     }
   };
 
@@ -215,7 +230,7 @@ const DataProduk = () => {
                           <Edit2 size={16} />
                         </button>
                         <button
-                          onClick={() => handleDelete(p._id)}
+                          onClick={() => setDeleteTarget(p._id)}
                           className="p-1.5 text-stone-400 hover:text-red-600 hover:bg-red-50 rounded-md transition-colors"
                           title="Hapus"
                         >
@@ -242,6 +257,15 @@ const DataProduk = () => {
           Menampilkan {filtered.length} dari {products.length} produk
         </div>
       </div>
+
+      <ConfirmDialog
+        open={!!deleteTarget}
+        message="Data produk ini akan dihapus permanen dan tidak bisa dikembalikan."
+        onConfirm={handleDelete}
+        onCancel={() => setDeleteTarget(null)}
+        loading={deleting}
+      />
+      {ToastComponent}
 
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">

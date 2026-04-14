@@ -9,7 +9,7 @@ import Kasir from "./pages/Kasir";
 import DataProduk from "./pages/DataProduk";
 import DataBahanBaku from "./pages/DataBahanBaku";
 import DataPegawai from "./pages/DataPegawai";
-import HakAkses from "./pages/HakAkses";
+import DataOrder from "./pages/DataOrder";
 import LandingPage from "./pages/LandingPage";
 
 function App() {
@@ -32,18 +32,18 @@ function App() {
             <Route path="produk" element={<DataProduk />} />
             <Route path="bahan-baku" element={<DataBahanBaku />} />
             <Route
-              path="pegawai"
+              path="orders"
               element={
                 <RoleRoute allowedRoles={["Admin", "Owner"]}>
-                  <DataPegawai />
+                  <DataOrder />
                 </RoleRoute>
               }
             />
             <Route
-              path="hak-akses"
+              path="pegawai"
               element={
                 <RoleRoute allowedRoles={["Admin", "Owner"]}>
-                  <HakAkses />
+                  <DataPegawai />
                 </RoleRoute>
               }
             />
