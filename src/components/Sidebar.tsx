@@ -3,7 +3,6 @@ import {
   Coffee,
   Package,
   Users,
-  ShieldAlert,
   LayoutDashboard,
   ShoppingCart,
   X,
