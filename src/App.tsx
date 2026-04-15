@@ -10,7 +10,6 @@ import DataProduk from "./pages/DataProduk";
 import DataBahanBaku from "./pages/DataBahanBaku";
 import DataPegawai from "./pages/DataPegawai";
 import DataOrder from "./pages/DataOrder";
-import LandingPage from "./pages/LandingPage";
 
 function App() {
   return (
@@ -18,7 +17,6 @@ function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<Login />} />
-          <Route path="/landing" element={<LandingPage />} />
           <Route
             path="/"
             element={
